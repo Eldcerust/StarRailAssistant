@@ -35,6 +35,9 @@ def is_process_running(process_name: str) -> bool:
     Returns:
         True if the process is running, otherwise False.
     """
+    if sys.platform == "linux" and process_name.lower().endswith(".exe"):
+        from SRACore.operators.linux.processes import find_processes
+        return bool(find_processes(process_name))
     # Iterate over all running processes
     for proc in psutil.process_iter(['name', 'status']):
         try:
@@ -56,6 +59,16 @@ def task_kill(process: str) -> bool:
     Returns:
         bool
     """
+    if sys.platform == "linux" and process.lower().endswith(".exe"):
+        from SRACore.operators.linux.processes import find_processes
+        matches = find_processes(process)
+        if len(matches) != 1:
+            return False
+        try:
+            psutil.Process(matches[0]["pid"]).kill()
+            return True
+        except psutil.Error:
+            return False
     for proc in psutil.process_iter(['name']):
         try:
             if process.lower() in proc.info['name'].lower():

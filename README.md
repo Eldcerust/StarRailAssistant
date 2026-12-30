@@ -14,6 +14,8 @@
 </p>
 <p align="center"><a href="https://starrailassistant.top"><b>主页</b></a> | <a href="README.ru.md"><b>Русский</b></a> | <a href="README.en.md"><b>English</b></a> | <a href="README.md"><b>中文</b></a></p>
 
+[Linux / DW-Proton 实验版安装说明](Linux.md)
+
 #### [问题排查](https://starrailassistant.top/getting-started/trouble-shooting/) | [FAQ](https://starrailassistant.top/getting-started/faq/) | [下载和安装](https://starrailassistant.top/getting-started/download/) | [使用方法](https://starrailassistant.top/getting-started/getting-started/)
 
 # 🌟 StarRailAssistant(SRA)

@@ -26,7 +26,7 @@ from SRACore.util.strutil import StrMatcher, ContainsMatcher
 
 type Waitable = Callable[[], Box | None | tuple[int, Box | None]]
 
-_OCR_FONT_CANDIDATES = ("msyh.ttc", "simhei.ttf", "simsun.ttc")
+_OCR_FONT_CANDIDATES = ("msyh.ttc", "simhei.ttf", "simsun.ttc", "NotoSansCJK-Regular.ttc")
 
 
 def _load_ocr_font(size: int = 14) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:

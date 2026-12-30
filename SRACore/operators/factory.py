@@ -51,7 +51,10 @@ class OperatorFactory:
     ) -> IOperator:
         settings = settings or AppSettings.from_dict({})
         if optype == OperatorType.Local:
-            from SRACore.operators.operator import Operator
+            if sys.platform == "linux":
+                from SRACore.operators.linux_operator import LinuxOperator as Operator
+            else:
+                from SRACore.operators.operator import Operator
 
             instance = Operator(
                 ocr_engine=cls.get_ocr_instance(),
@@ -114,6 +117,8 @@ class OperatorFactory:
                 logger.error(
                     f"运行环境：Python {platform.python_version()} ({platform.machine()})，{sys.executable}"
                 )
+                if sys.platform != "win32":
+                    raise RuntimeError("OCR 引擎初始化失败，请检查 onnxruntime 依赖") from error
                 missing = _missing_vc_runtime_dlls()
                 if missing:
                     logger.error(f"缺少 VC++ 运行库 DLL：{', '.join(missing)}")

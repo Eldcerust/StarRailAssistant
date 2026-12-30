@@ -1,0 +1,21 @@
+name: Linux
+on:
+  push:
+    branches: [linux-port]
+  pull_request:
+    branches: [linux-port]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth libxcomposite1 libgl1
+      - run: python -m pip install -e '.[standard,server,dev]'
+      - run: xvfb-run -a python -m pytest -q tests/test_linux_operator.py tests/test_main.py tests/test_server_api.py tests/test_start_hotkey.py
+        env:
+          SRA_TEST_XVFB: '1'

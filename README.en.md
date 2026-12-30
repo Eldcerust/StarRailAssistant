@@ -14,6 +14,8 @@
 </p>
 <p align="center"><a href="https://starrailassistant.top"><b>Homepage</b></a> | <a href="README.ru.md"><b>Русский</b></a> | <a href="README.en.md"><b>English</b></a> | <a href="README.md"><b>中文</b></a></p>
 
+[Experimental Linux / DW-Proton setup](Linux.md)
+
 #### [Troubleshooting](https://starrailassistant.top/getting-started/trouble-shooting/) | [FAQ](https://starrailassistant.top/getting-started/faq/) | [Download & Install](https://starrailassistant.top/getting-started/download/) | [Getting Started](https://starrailassistant.top/getting-started/getting-started/)
 
 > The documentation site is currently available in Chinese only.

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ctypes
+import sys
 from ctypes import wintypes
 
 from loguru import logger
@@ -81,6 +82,6 @@ class GameKeyOperator:
 
 
 def adapt_game_input(operator):
-    if getattr(operator, "type", None) != "Local" or isinstance(operator, GameKeyOperator):
+    if sys.platform != "win32" or getattr(operator, "type", None) != "Local" or isinstance(operator, GameKeyOperator):
         return operator
     return GameKeyOperator(operator)

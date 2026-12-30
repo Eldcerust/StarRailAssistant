@@ -59,6 +59,7 @@ class AppContext:
         sys.path.append(working_dir or os.getcwd())
         configure_standard_streams()
 
+        self._linux_operator = None
         self.settings: SettingsService = SettingsService()
         Resources.set_language(self.settings.settings.Display.Language)
         setup_logger(level=log_level)
@@ -156,6 +157,9 @@ class AppContext:
         from SRACore.services.cloud_game_service import shutdown_cloud_game_service
 
         shutdown_cloud_game_service()
+        if self._linux_operator is not None:
+            self._linux_operator.dispose()
+            self._linux_operator = None
         if self._event_listener is not None:
             self._event_listener.stop()
 
@@ -194,6 +198,9 @@ class AppContext:
         from SRACore.services.cloud_game_service import shutdown_cloud_game_service
 
         shutdown_cloud_game_service()
+        if self._linux_operator is not None:
+            self._linux_operator.dispose()
+            self._linux_operator = None
         from SRACore.task import task_registry
         from SRACore.util import reload_package
 
@@ -612,7 +619,18 @@ class AppContext:
         ``task stop`` 之后按键/点击会一直抛 ``ThreadStoppedError``。
         任务与扩展各自通过 ``OperatorFactory`` 注入自己的停止事件。
         """
-        return OperatorFactory.for_settings(self.settings.settings)
+        settings = self.settings.settings
+        if sys.platform == "linux":
+            # 手动调用的按下和抬起可能来自不同请求，保留其输入状态及截图缓冲区。
+            local = not (settings.General.isCloudGameEnabled or settings.General.isCloudDirectEnabled)
+            if self._linux_operator is not None and (not local or self._linux_operator.settings is not settings):
+                self._linux_operator.dispose()
+                self._linux_operator = None
+            if local:
+                if self._linux_operator is None:
+                    self._linux_operator = OperatorFactory.for_settings(settings)
+                return self._linux_operator
+        return OperatorFactory.for_settings(settings)
 
     def operator_list(self) -> list[str]:
         return sorted(

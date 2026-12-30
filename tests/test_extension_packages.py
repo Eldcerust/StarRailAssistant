@@ -57,6 +57,8 @@ def test_legacy_single_file_extensions_are_ignored(tmp_path: Path) -> None:
 def test_dotted_directory_package(tmp_path: Path, monkeypatch) -> None:
     """目录名含点（Publisher.Extension）时应作为一级扩展包加载，并支持包内相对导入。"""
     monkeypatch.chdir(tmp_path)
+    # 隔离临时扩展，避免影响后续本地化测试。
+    monkeypatch.setattr(extension_registry, '_storage', extension_registry._storage.copy())
     extension = tmp_path / 'extensions' / 'LoaderTestPub.LoaderTestExt'
     extension.mkdir(parents=True)
     (extension / '__init__.py').write_text(

@@ -37,6 +37,8 @@ dependencies = [
     "requests==2.32.5",
     "websockets==15.0.1",
     "qrcode==8.3.1",
+    "python-xlib==0.33; sys_platform == 'linux'",
+    "jeepney==0.9.0; sys_platform == 'linux'",
     "pydantic==2.13.4",
 ]
 
@@ -77,6 +79,7 @@ SRACore = [
     "localization/*.json",
     "assets/*",
     "cloudgame/core/LICENSE",
+    "operators/linux/LICENSE",
 ]
 
 [tool.setuptools.dynamic]

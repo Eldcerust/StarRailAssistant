@@ -38,8 +38,8 @@ def test_in_memory_capture_streams_are_not_replaced(monkeypatch):
 @pytest.mark.parametrize('codepage', ['cp1251', 'cp1252', 'gbk'])
 @pytest.mark.parametrize('language', [0, 1, 2])
 def test_read_only_cli_metadata_under_legacy_windows_codepages(codepage, language, tmp_path):
-    state = tmp_path / 'SRA'
-    state.mkdir()
+    state = (tmp_path if sys.platform == 'win32' else tmp_path / '.config') / 'SRA'
+    state.mkdir(parents=True)
     (state / 'settings.json').write_text(json.dumps({'display': {'language': language}}), encoding='utf-8')
     env = dict(os.environ, APPDATA=str(tmp_path), HOME=str(tmp_path),
                PYTHONIOENCODING=codepage + ':strict', PYTHONUTF8='0')

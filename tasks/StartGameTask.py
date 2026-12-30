@@ -125,6 +125,9 @@ class StartGameTask(BaseTask):
             )
         else:
             raw_path = self.config.StartGame.gamePath
+        if not raw_path and getattr(self.operator, "supports_external_launcher", False):
+            self.operator.launch(channel=self.config.StartGame.gameChannel, path="")
+            return
         if not raw_path:
             logger.error("未设置游戏启动路径")
             raise ValueError("未设置游戏启动路径")

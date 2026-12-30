@@ -149,8 +149,8 @@ def test_all_extension_schema_labels_and_descriptions_are_russian():
 @pytest.mark.parametrize('language', [0, 1, 2])
 def test_language_selection_survives_a_real_process_restart(language, tmp_path):
     import os
-    state = tmp_path / 'SRA'
-    state.mkdir()
+    state = (tmp_path if sys.platform == 'win32' else tmp_path / '.config') / 'SRA'
+    state.mkdir(parents=True)
     (state / 'settings.json').write_text(json.dumps({'display': {'language': language}}), encoding='utf-8')
     env = dict(os.environ, APPDATA=str(tmp_path), HOME=str(tmp_path))
     code = ('import json; from pathlib import Path; '
