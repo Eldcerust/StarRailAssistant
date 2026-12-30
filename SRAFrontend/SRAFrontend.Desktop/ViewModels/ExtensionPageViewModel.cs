@@ -10,6 +10,8 @@ namespace SRAFrontend.Desktop.ViewModels;
 public partial class ExtensionPageViewModel : PageViewModel
 {
     private readonly IBackendService _backendService;
+    private readonly CommonModel _commonModel;
+    private readonly ConfigService _configService;
 
     [ObservableProperty]
     private int _selectedTabIndex;
@@ -23,16 +25,30 @@ public partial class ExtensionPageViewModel : PageViewModel
     /// <summary>扩展市场标签页的视图模型。</summary>
     public ExtensionMarketViewModel Market { get; }
 
+    public bool HasMarketplace => _backendService is not RemoteBackendService;
+
     /// <summary>当前已加载的扩展数量，用于标题栏的计数徽标。</summary>
     public int ExtensionCount => Extensions.Count;
 
     /// <summary>列表为空且不在加载中时展示空状态，避免加载瞬间闪现空状态。</summary>
     public bool IsEmpty => Extensions.Count == 0 && !IsLoadingExtensions;
 
-    public ExtensionPageViewModel(IBackendService backendService, CommonModel commonModel)
+    public ExtensionPageViewModel(IBackendService backendService, CommonModel commonModel, ConfigService configService)
         : base(PageName.Extension, "\uE596")
     {
         _backendService = backendService;
+        _commonModel = commonModel;
+        _configService = configService;
+        if (backendService is RemoteBackendService)
+            backendService.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName != nameof(IBackendService.IsTaskRunning)) return;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    foreach (var card in Extensions)
+                        card.UpdateTaskState();
+                });
+            };
         Market = new ExtensionMarketViewModel(backendService, commonModel, RefreshExtensionsAsync);
     }
 
@@ -58,7 +74,11 @@ public partial class ExtensionPageViewModel : PageViewModel
             var extensions = await _backendService.GetExtensionsAsync();
             Extensions.Clear();
             foreach (var info in extensions)
-                Extensions.Add(new ExtensionCardViewModel(info, _backendService));
+                Extensions.Add(new ExtensionCardViewModel(info, _backendService, _commonModel, _configService));
+        }
+        catch (System.Exception error)
+        {
+            _commonModel.ShowErrorToast(Localization.Resources.ExtensionText, error.Message);
         }
         finally
         {

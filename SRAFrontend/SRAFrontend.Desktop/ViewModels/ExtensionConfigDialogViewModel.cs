@@ -15,6 +15,7 @@ namespace SRAFrontend.Desktop.ViewModels;
 public partial class ExtensionConfigDialogViewModel : ObservableObject
 {
     private readonly string _extensionId;
+    private readonly string? _trailblazer;
     private readonly IBackendService _backendService;
 
     [ObservableProperty] private bool _isLoading = true;
@@ -27,9 +28,10 @@ public partial class ExtensionConfigDialogViewModel : ObservableObject
 
     public ObservableCollection<ConfigFieldViewModel> Fields { get; } = [];
 
-    public ExtensionConfigDialogViewModel(string extensionId, IBackendService backendService)
+    public ExtensionConfigDialogViewModel(string extensionId, IBackendService backendService, string? trailblazer = null)
     {
         _extensionId = extensionId;
+        _trailblazer = trailblazer;
         _backendService = backendService;
     }
 
@@ -65,8 +67,16 @@ public partial class ExtensionConfigDialogViewModel : ObservableObject
                 else if (defaultElement.ValueKind != JsonValueKind.Undefined)
                     ApplyValue(field, defaultElement);
 
+                // 仅预填空值，点击确定后才保存到扩展配置。
+                if (_extensionId == "CurrencyWarsPlus" && key == "开拓者名称" &&
+                    field is StringFieldViewModel name && string.IsNullOrWhiteSpace(name.Value))
+                    name.Value = _trailblazer ?? "";
                 Fields.Add(field);
             }
+        }
+        catch (Exception error)
+        {
+            RefreshError = string.Format(Resources.Culture, Resources.RefreshFailedError, error.Message);
         }
         finally
         {
@@ -162,12 +172,13 @@ public partial class ExtensionConfigDialogViewModel : ObservableObject
         }
     }
 
-    public async Task SaveAsync()
+    public async Task<bool> SaveAsync()
     {
+        if (IsLoading || Fields.Count == 0 || HasRefreshError) return false;
         var dict = new Dictionary<string, JsonElement>();
         foreach (var field in Fields)
             dict[field.Key] = field.GetValueAsJson();
         var json = JsonSerializer.Serialize(dict);
-        await _backendService.SendInputAsync($"extension config set {_extensionId} {json}");
+        return await _backendService.SendInputAsync($"extension config set {_extensionId} {json}");
     }
 }

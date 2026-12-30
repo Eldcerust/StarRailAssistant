@@ -24,6 +24,11 @@ public partial class MainWindow : SukiWindow
     {
         _settingsService = settingsService;
         InitializeComponent();
+        if (OperatingSystem.IsLinux() && Screens.Primary is { } screen)
+        {
+            Width = Math.Min(1280, screen.WorkingArea.Width / screen.Scaling * 0.95);
+            Height = Math.Min(750, screen.WorkingArea.Height / screen.Scaling * 0.95);
+        }
         // 命令面板需要截获输入框的 Esc/上下/回车，使用隧道阶段先于 TextBox 处理
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         // 深/浅色切换后重新计算命令面板配色

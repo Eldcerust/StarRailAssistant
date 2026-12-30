@@ -72,7 +72,7 @@
                                           IsEnabled="{Binding !GeneralSettings.IsCloudDirectEnabled}">
                                         <Label Classes="Icon">&#xe40c;</Label>
                                         <Label Grid.Column="1" Content="{x:Static lang:Resources.GamePathText}" />
-                                        <ToggleSwitch OnContent="{x:Static lang:Resources.AutoDetectText}" Grid.Column="2"
+                                        <ToggleSwitch OnContent="{x:Static lang:Resources.AutoDetectText}" IsVisible="{Binding WindowsFeatures}" Grid.Column="2"
                                                       IsChecked="{Binding GeneralSettings.IsAutoDetectGamePath}"
                                                       Command="{Binding DetectGamePathCommand}" Width="120" />
                                         <ComboBox Grid.Column="3" ItemsSource="{Binding GeneralSettings.GamePaths}"
@@ -96,7 +96,7 @@
                                                        Value="{Binding GeneralSettings.TemplateMatchConfidence}"
                                                        Increment="0.01" Minimum="0" Maximum="1" />
                                     </Grid>
-                                    <Expander Header="{x:Static lang:Resources.OverlayText}" Margin="0,4,0,0">
+                                    <Expander Header="{x:Static lang:Resources.OverlayText}" IsVisible="{Binding WindowsFeatures}" Margin="0,4,0,0">
                                         <StackPanel Spacing="4">
                                             <Grid ColumnDefinitions="Auto, *, Auto">
                                                 <Label Classes="Icon">&#xE0F8;</Label>
@@ -155,14 +155,14 @@
                                                 <Label Grid.Column="1" Content="{x:Static lang:Resources.EnableGameArgsText}" />
                                                 <ToggleSwitch Grid.Column="2" IsChecked="{Binding GeneralSettings.IsGameArgsEnabled}" />
                                             </Grid>
-                                            <Grid ColumnDefinitions="Auto, *, Auto" IsEnabled="{Binding GeneralSettings.IsGameArgsEnabled}">
+                                            <Grid IsVisible="{Binding WindowsFeatures}" ColumnDefinitions="Auto, *, Auto" IsEnabled="{Binding GeneralSettings.IsGameArgsEnabled}">
                                                 <Label Classes="Icon">&#xED6E;</Label>
                                                 <Label Grid.Column="1" Content="{x:Static lang:Resources.WindowSizeText}" />
                                                 <ComboBox Grid.Column="2" SelectedItem="{Binding GeneralSettings.GameArgsWindowSize}">
                                                     <system:String>1920x1080</system:String>
                                                 </ComboBox>
                                             </Grid>
-                                            <Grid ColumnDefinitions="Auto, *, Auto" IsEnabled="{Binding GeneralSettings.IsGameArgsEnabled}">
+                                            <Grid IsVisible="{Binding WindowsFeatures}" ColumnDefinitions="Auto, *, Auto" IsEnabled="{Binding GeneralSettings.IsGameArgsEnabled}">
                                                 <Label Classes="Icon">&#xE626;</Label>
                                                 <Label Grid.Column="1" Content="{x:Static lang:Resources.DisplayModeText}" />
                                                 <ComboBox Grid.Column="2" ItemsSource="{Binding FullScreenModeNames}"
@@ -173,7 +173,7 @@
                                                 <Label Grid.Column="1" Content="{x:Static lang:Resources.BorderlessWindowText}" />
                                                 <ToggleSwitch Grid.Column="2" IsChecked="{Binding GeneralSettings.IsGameArgsPopupWindow}" />
                                             </Grid>
-                                            <Grid ColumnDefinitions="Auto, *, Auto">
+                                            <Grid IsVisible="{Binding WindowsFeatures}" ColumnDefinitions="Auto, *, Auto">
                                                 <Label Classes="Icon">&#xE12C;</Label>
                                                 <Label Grid.Column="1" Content="{x:Static lang:Resources.AutoBattleText}" />
                                                 <ToggleSwitch Grid.Column="2" IsChecked="{Binding GeneralSettings.IsGameArgsAutoButtle}" />
@@ -792,14 +792,14 @@
                                     <!--                   IsChecked="{Binding Settings.EnableMinimizeToTray}" -->
                                     <!--                   IsEnabled="False" /> -->
                                     <!-- </Grid> -->
-                                    <Button Content="{x:Static lang:Resources.CreateShortcutText}"
+                                    <Button Content="{x:Static lang:Resources.CreateShortcutText}" IsVisible="{Binding WindowsFeatures}"
                                             HorizontalAlignment="Left"
                                             Command="{Binding CreateDesktopShortcutCommand}" />
                                 </StackPanel>
                             </suki:SettingsLayoutItem.Content>
                         </suki:SettingsLayoutItem>
 
-                        <suki:SettingsLayoutItem Header="{x:Static lang:Resources.UpdateText}">
+                        <suki:SettingsLayoutItem Header="{x:Static lang:Resources.UpdateText}" IsVisible="{Binding WindowsFeatures}">
                             <suki:SettingsLayoutItem.Content>
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">

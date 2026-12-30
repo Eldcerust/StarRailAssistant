@@ -6,7 +6,13 @@ namespace SRAFrontend.Data;
 
 public static class DataPath
 {
-    public static readonly string AppRoot = AppContext.BaseDirectory;
+    // 源码启动器指定仓库目录，程序集仍从构建目录加载。
+    public static readonly string AppRoot = OperatingSystem.IsLinux()
+        ? Environment.GetEnvironmentVariable("SRA_SOURCE_ROOT") ?? AppContext.BaseDirectory
+        : AppContext.BaseDirectory;
+
+    public static readonly bool AttachLocalServer = OperatingSystem.IsLinux()
+        && Environment.GetEnvironmentVariable("SRA_ATTACH_LOCAL") == "1";
 
     public static readonly string AppDataDir = GetAppDataDirectory();
 
@@ -26,7 +32,9 @@ public static class DataPath
     public static readonly string SraExecutablePath = GetSraExecutablePath();
     public static readonly string SraOldExecutablePath = GetSraOldExecutablePath();
     public static readonly string DesktopShortcutPath = GetDesktopShortcutPath();
-    public static readonly string PythonExe = Path.Combine(PythonDir, "python.exe");
+    public static readonly string PythonExe = OperatingSystem.IsLinux()
+        ? Path.Combine(AppRoot, ".venv", "bin", "python")
+        : Path.Combine(PythonDir, "python.exe");
 
     static DataPath()
     {
@@ -57,7 +65,7 @@ public static class DataPath
         var exeName = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
             ? "SRA.exe"
             : "SRA";
-        return Path.Combine(AppRoot, exeName);
+        return Path.Combine(AppContext.BaseDirectory, exeName);
     }
 
     private static string GetSraOldExecutablePath()

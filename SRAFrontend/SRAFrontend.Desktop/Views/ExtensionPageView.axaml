@@ -149,7 +149,7 @@
                                                                     HorizontalAlignment="Stretch"
                                                                     HorizontalContentAlignment="Center"
                                                                     ToolTip.Tip="{x:Static lang:Resources.StartExtensionTooltip}"
-                                                                    Command="{Binding RunCommand}"
+                                                                    Command="{Binding RunCommand}" IsEnabled="{Binding CanRun}"
                                                                     IsVisible="{Binding ShowRun}" />
                                                             <Button Classes="Flat Rounded"
                                                                     Content="{x:Static lang:Resources.StopActionText}"
@@ -230,7 +230,7 @@
                 </TabItem>
 
                 <!-- 扩展市场 -->
-                <TabItem Header="{x:Static lang:Resources.ExtensionMarketTabText}">
+                <TabItem Header="{x:Static lang:Resources.ExtensionMarketTabText}" IsVisible="{Binding HasMarketplace}">
                     <Grid RowDefinitions="Auto,Auto,*" Margin="0,2,0,0">
 
                         <!-- 搜索栏 -->

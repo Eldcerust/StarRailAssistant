@@ -143,7 +143,7 @@ public partial class ControlPanelViewModel : ViewModelBase
     {
         Save();
         _lastStartRequestUtc = DateTime.UtcNow;
-        if (await _backendService.TaskSingleAsync(configName, null))
+        if (await _backendService.TaskSingleAsync(configName, Cache.CurrentConfigName))
             _commonModel.ShowSuccessToast(Resources.TaskStartSuccessMessage, Resources.TaskStartedMessage);
         else
             _commonModel.ShowErrorToast(Resources.TaskStartFailedError, Resources.TaskStartBackendErrorMessage);

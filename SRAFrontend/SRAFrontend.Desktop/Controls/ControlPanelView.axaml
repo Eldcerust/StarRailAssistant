@@ -29,7 +29,7 @@
                 ToolTip.Tip="{x:Static lang:Resources.RemoveConfigText}"/>
 
         <ComboBox SelectedIndex="{Binding Cache.CurrentConfigIndex}"
-                  Width="150" ItemsSource="{Binding Cache.ConfigNames}"
+                  Width="190" ItemsSource="{Binding Cache.ConfigNames}"
                   ToolTip.Tip="{x:Static lang:Resources.CurrentConfigText}">
         </ComboBox>
 

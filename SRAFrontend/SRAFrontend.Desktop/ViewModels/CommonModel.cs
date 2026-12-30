@@ -57,6 +57,7 @@ public class CommonModel(
 
     public async Task CheckForUpdatesAsync()
     {
+        if (OperatingSystem.IsLinux()) return;
         var cdk = settingsService.Settings.Update.MirrorChyanCdk;
         var channel = settingsService.Settings.Update.UpdateChannel == 0 ? "stable" : "beta";
 
@@ -150,6 +151,7 @@ public class CommonModel(
 
     public async Task CheckDesktopShortcut(bool forceCheck = false)
     {
+        if (OperatingSystem.IsLinux()) return;
         if (cacheService.Cache.NoNotifyForShortcut && !forceCheck) return;
         if (File.Exists(DataPath.DesktopShortcutPath))
         {
@@ -433,6 +435,7 @@ public class CommonModel(
     /// </summary>
     public async Task ReinstallLatestAsync()
     {
+        if (OperatingSystem.IsLinux()) return;
         var confirmButton =
             SukiMessageBoxButtonsFactory.CreateButton(Resources.EnsureText, SukiMessageBoxResult.Yes, "Flat Accent");
         var cancelButton = SukiMessageBoxButtonsFactory.CreateButton(Resources.CancelText, SukiMessageBoxResult.Cancel);

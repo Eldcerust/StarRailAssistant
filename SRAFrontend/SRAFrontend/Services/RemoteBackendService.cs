@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text;
@@ -20,7 +21,7 @@ namespace SRAFrontend.Services;
 /// 通过 HTTP 连接远程 Server 的 <see cref="IBackendService"/> 实现。
 /// StartBackend 连接 SSE 日志流，TaskRun / TaskStop 调用对应 REST API。
 /// </summary>
-public class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<RemoteBackendService> logger)
+public partial class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<RemoteBackendService> logger)
     : IBackendService
 {
     private CancellationTokenSource? _sseCts;
@@ -57,7 +58,7 @@ public class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<
 
     public Task<R?> SendInputAndWaitObjectAsync(string command, TimeSpan? timeout = null)
     {
-        throw new NotImplementedException();
+        return Task.FromResult<R?>(new R(false, "CLI commands require a standalone backend."));
     }
 
     public bool StartBackend(string arguments)
@@ -92,6 +93,8 @@ public class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<
     {
         try
         {
+            if (DataPath.AttachLocalServer)
+                return await SubmitAsync("api/task/run", new { configName });
             object payload;
             if (string.IsNullOrEmpty(configName))
             {
@@ -140,13 +143,14 @@ public class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<
 
     public Task<string?> TaskListAsync()
     {
-        throw new NotImplementedException();
+        return Task.FromResult<string?>(null);
     }
 
     public async Task<bool> TaskStopAsync()
     {
         try
         {
+            if (DataPath.AttachLocalServer) return await SubmitAsync("api/task/stop", new { });
             var response = await Client.PostAsync($"{BaseUrl}/api/task/stop", null);
 
             if (response.IsSuccessStatusCode)
@@ -165,49 +169,99 @@ public class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<
         }
     }
 
-    public Task<R> GetTaskStatusAsync()
+    public async Task<R> GetTaskStatusAsync()
     {
-        throw new NotImplementedException();
+        return await Client.GetFromJsonAsync<R>($"{BaseUrl}/api/task/status")
+            ?? new R(false, "Empty task status");
     }
 
-    public Task<Strategy[]> GetStrategiesAsync()
+    public async Task<Strategy[]> GetStrategiesAsync()
     {
-        logger.LogWarning("GetStrategies is not implemented for remote backend");
-        return Task.FromResult<Strategy[]>([]);
+        if (!DataPath.AttachLocalServer) return [];
+        var strategies = new List<Strategy>();
+        var folder = Path.Combine(DataPath.AppRoot, "tasks", "currency_wars", "strategies");
+        foreach (var path in Directory.GetFiles(folder, "*.json").Order(StringComparer.Ordinal))
+        {
+            try
+            {
+                var item = JsonSerializer.Deserialize<Strategy>(await File.ReadAllTextAsync(path));
+                if (item is null) continue;
+                item.FileName = Path.GetFileNameWithoutExtension(path);
+                strategies.Add(item);
+            }
+            catch (Exception ex) when (ex is IOException or JsonException)
+            {
+                logger.LogWarning(ex, "Cannot load strategy {File}", path);
+            }
+        }
+        return strategies.ToArray();
     }
 
     public Task<R?> InstallStrategyAsync(string filePath)
     {
-        logger.LogWarning("InstallStrategy is not implemented for remote backend");
-        return Task.FromResult<R?>(null);
+        if (!DataPath.AttachLocalServer) return Task.FromResult<R?>(null);
+        try
+        {
+            if (!string.Equals(Path.GetExtension(filePath), ".json", StringComparison.OrdinalIgnoreCase))
+                return Task.FromResult<R?>(new R(false, "Expected a JSON strategy file."));
+            var folder = Path.Combine(DataPath.AppRoot, "tasks", "currency_wars", "strategies");
+            var strategy = JsonSerializer.Deserialize<Strategy>(File.ReadAllText(filePath));
+            if (strategy is null || string.IsNullOrWhiteSpace(strategy.Title))
+                return Task.FromResult<R?>(new R(false, "Missing strategy title."));
+            File.Copy(filePath, Path.Combine(folder, Path.GetFileName(filePath)), overwrite: false);
+            return Task.FromResult<R?>(new R(true, "OK"));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return Task.FromResult<R?>(new R(false, error.Message));
+        }
     }
 
-    public Task<TpTask[]> GetTpConfigAsync()
+    public async Task<TpTask[]> GetTpConfigAsync()
     {
-        throw new NotImplementedException();
+        if (!DataPath.AttachLocalServer) return [];
+        var file = Path.Combine(DataPath.AppDataDir, "cache", "desktop-stages.json");
+        return JsonSerializer.Deserialize<TpTask[]>(await File.ReadAllTextAsync(file)) ?? [];
     }
 
-    public Task<(string Message, byte[])> GetGameScreenshotBytesAsync()
+    public async Task<(string Message, byte[])> GetGameScreenshotBytesAsync()
     {
-        throw new NotImplementedException();
+        try { return ("success", await GetCloudScreenshotAsync()); }
+        catch (Exception ex) { return (ex.Message, []); }
     }
 
-    public Task<ExtensionInfo[]> GetExtensionsAsync()
+    public async Task<ExtensionInfo[]> GetExtensionsAsync()
     {
-        logger.LogWarning("GetExtensions is not implemented for remote backend");
-        return Task.FromResult(Array.Empty<ExtensionInfo>());
+        var data = await CloudGetAsync("api/extensions");
+        var extensions = data?.Deserialize<ExtensionInfo[]>(JsonSerializerOptions.Web) ?? [];
+        foreach (var item in extensions)
+        {
+            if (ReadTranslations(item.Id) is not { } labels) continue;
+            item.Name = labels["name"]?.GetValue<string>() ?? item.Name;
+            item.Description = labels["description"]?.GetValue<string>() ?? item.Description;
+        }
+        return extensions;
     }
 
-    public Task<ExtensionSchema?> GetExtensionSchemaAsync(string extensionId)
+    public async Task<ExtensionSchema?> GetExtensionSchemaAsync(string extensionId)
     {
-        logger.LogWarning("GetExtensionSchema is not implemented for remote backend");
-        return Task.FromResult<ExtensionSchema?>(null);
+        var data = await CloudGetAsync(ExtensionPath(extensionId, "schema"));
+        var schema = data?.Deserialize<ExtensionSchema>(JsonSerializerOptions.Web);
+        if (schema is null || ReadTranslations(extensionId) is not { } labels) return schema;
+        foreach (var (key, field) in schema.Properties)
+        {
+            field.Title = labels[key + ".title"]?.GetValue<string>() ?? field.Title;
+            field.Description = labels[key + ".description"]?.GetValue<string>() ?? field.Description;
+            if (labels[key + ".labels"] is JsonArray names && field.Enum?.Count == names.Count)
+                field.EnumLabels = names.Deserialize<List<string>>();
+        }
+        return schema;
     }
 
-    public Task<string?> GetExtensionConfigAsync(string extensionId)
+    public async Task<string?> GetExtensionConfigAsync(string extensionId)
     {
-        logger.LogWarning("GetExtensionConfig is not implemented for remote backend");
-        return Task.FromResult<string?>(null);
+        var data = await CloudGetAsync(ExtensionPath(extensionId, "config"));
+        return data is JsonValue value ? value.GetValue<string>() : data?.ToJsonString();
     }
 
     public Task<string?> SendInputAndWaitOutputAsync(string command, TimeSpan? timeout = null)
@@ -286,20 +340,46 @@ public class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<
         return envelope?["data"]?.DeepClone();
     }
 
-    public Task<R?> OperatorCallAsync(string method, object? parameters)
+    public async Task<R?> OperatorCallAsync(string method, object? parameters)
     {
-        throw new NotImplementedException();
+        try { return new R(true, "OK", await CallCloudOperatorAsync(method, parameters ?? new { })); }
+        catch (Exception ex) { return new R(false, ex.Message); }
     }
 
     public Task<T?> SendInputAndWaitObjectAsync<T>(string command, TimeSpan? timeout = null)
     {
-        throw new NotImplementedException();
+        return Task.FromResult<T?>(default);
     }
 
-    public Task<bool> SendInputAsync(string input)
+    public async Task<bool> SendInputAsync(string input)
     {
-        logger.LogWarning("SendInput is not implemented for remote backend");
-        return Task.FromResult(false);
+        // 仅映射桌面扩展卡片发送的固定命令，JSON 内容可包含空格。
+        var parts = input.Split(' ', 5, StringSplitOptions.RemoveEmptyEntries);
+        try
+        {
+            switch (parts)
+            {
+                case ["extension", "config", "set", var id, var json]:
+                    await CloudPutAsync(ExtensionPath(id, "config"), JsonSerializer.Deserialize<JsonElement>(json));
+                    return true;
+                case ["extension", "run" or "stop", var id]:
+                    return await SubmitAsync(ExtensionPath(id, parts[1]), new { });
+                case ["extension", "enable" or "disable", var id]:
+                    var current = await GetExtensionConfigAsync(id);
+                    if (current is null || JsonNode.Parse(current) is not JsonObject config) return false;
+                    config["enabled"] = parts[1] == "enable";
+                    await CloudPutAsync(ExtensionPath(id, "config"), config);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Extension request failed");
+            Outputted?.Invoke(ex.Message);
+            return false;
+        }
     }
 
     public bool SendInput(string input)
@@ -310,8 +390,7 @@ public class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<
 
     public Task<bool> TaskSingleAsync(string taskName, string? configName)
     {
-        logger.LogWarning("TaskSingle is not implemented for remote backend");
-        return Task.FromResult(false);
+        return SubmitAsync("api/task/single", new { taskName, configName });
     }
 
     /// <summary>
@@ -321,13 +400,15 @@ public class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<
     {
         try
         {
-            await SyncStatusAsync(ct);
-
             while (!ct.IsCancellationRequested)
             {
                 try
                 {
+                    await SyncStatusAsync(ct);
+                    if (DataPath.AttachLocalServer && await CloudGetAsync("api/backend/logs?count=30") is JsonArray lines)
+                        foreach (var line in lines) Outputted?.Invoke(line?.ToString() ?? "");
                     await SubscribeLogStreamAsync(ct);
+                    await Task.Delay(1000, ct);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -344,11 +425,6 @@ public class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<
         catch (OperationCanceledException)
         {
             // 正常退出
-        }
-        finally
-        {
-            _sseCts?.Dispose();
-            _sseCts = null;
         }
     }
 
@@ -386,9 +462,8 @@ public class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<
             var line = await reader.ReadLineAsync(ct);
             if (line is null) break;
 
-            if (!line.StartsWith("data: ")) continue;
-
-            var data = line[6..];
+            if (!line.StartsWith("data:", StringComparison.Ordinal)) continue;
+            var data = line[5..].TrimStart();
 
             if (data.Contains(IBackendService.StartMarker))
                 IsTaskRunning = true;

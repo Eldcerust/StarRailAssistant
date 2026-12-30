@@ -103,6 +103,7 @@ public partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     public async Task InitializeAsync()
     {
+        if (OperatingSystem.IsLinux()) return;
         await _commonModel.CleanupOldExeAsync();
         await _commonModel.CheckAnnouncementAsync();
         await _commonModel.CheckForUpdatesAsync();

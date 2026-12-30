@@ -13,6 +13,13 @@ public class CacheService(ILogger<CacheService> logger)
     {
         logger.LogInformation("Loading cache...");
         Cache = DataPersister.LoadCache();
+        // WebUI 创建的缓存可能只有配置名列表。
+        if (OperatingSystem.IsLinux() && Cache.ConfigNames.Count > 0 &&
+            !Cache.ConfigNames.Contains(Cache.CurrentConfigName))
+        {
+            Cache.CurrentConfigIndex = 0;
+            Cache.CurrentConfigName = Cache.ConfigNames[0];
+        }
         Cache.LastLaunchTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
     }
 

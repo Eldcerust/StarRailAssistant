@@ -14,6 +14,7 @@ public class OverlayService(IBackendService backendService)
 
     public void ShowOverlay()
     {
+        if (!System.OperatingSystem.IsWindows()) return;
         if (_overlayWindow == null)
         {
             _overlayWindow = new OverlayWindow

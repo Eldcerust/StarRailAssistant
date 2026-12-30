@@ -38,7 +38,12 @@ public class SettingsService(ILogger<SettingsService> logger)
         if (!File.Exists(DataPath.SettingsJson))
         {
             _logger.LogInformation("Settings file not found, using default settings");
-            Save();  // 立即创建设置文件
+            if (OperatingSystem.IsLinux())
+            {
+                Settings.Display.Language = UiLanguage.English;
+                Settings.General.IsAutoDetectGamePath = false;
+            }
+            if (!DataPath.AttachLocalServer) Save();
             SubscribeAll();
             _loaded = true;
             return;
@@ -50,6 +55,7 @@ public class SettingsService(ILogger<SettingsService> logger)
             if (Settings.General.IsCloudDirectEnabled && Settings.General.IsCloudGameEnabled)
                 Settings.General.IsCloudGameEnabled = false;
             DecryptSensitiveFields();
+            if (OperatingSystem.IsLinux()) Settings.General.IsAutoDetectGamePath = false;
         }
         catch (Exception)
         {

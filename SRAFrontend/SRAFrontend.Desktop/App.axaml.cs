@@ -65,11 +65,15 @@ public class App : Application
             desktop.Exit += (_, _) =>
             {
                 Log.Information("Application is exiting. Saving settings and stopping SRA process.");
-                settingsService.Save();
-                serviceProvider.GetRequiredService<ConfigService>().Save();
-                serviceProvider.GetRequiredService<CacheService>().SaveCache();
+                // 附加模式下不能在退出时用旧副本覆盖 WebUI 正在使用的配置。
+                if (!DataPath.AttachLocalServer)
+                {
+                    settingsService.Save();
+                    serviceProvider.GetRequiredService<ConfigService>().Save();
+                    serviceProvider.GetRequiredService<CacheService>().SaveCache();
+                }
                 serviceProvider.GetRequiredService<IBackendService>().StopBackend();
-                serviceProvider.GetRequiredService<RegistryService>().RestoreUserPcResolution();
+                if (OperatingSystem.IsWindows()) serviceProvider.GetRequiredService<RegistryService>().RestoreUserPcResolution();
                 // 活跃事件由后端在退出时上报，前端不再重复上报
                 Log.CloseAndFlush();
             };
@@ -110,7 +114,17 @@ public class App : Application
         services.AddSingleton<BundledBackendService>();
         services.AddSingleton<CustomBackendService>();
         services.AddSingleton<RemoteBackendService>();
-        services.AddSingleton<IBackendService, BackendServiceProxy>();
+        if (DataPath.AttachLocalServer)
+        {
+            // 附加模式只控制 HTTP 客户端的生命周期，绝不启动或关闭服务端。
+            services.AddSingleton<IBackendService>(provider =>
+            {
+                var client = provider.GetRequiredService<RemoteBackendService>();
+                client.BaseUrl = "http://127.0.0.1:5073";
+                return client;
+            });
+        }
+        else services.AddSingleton<IBackendService, BackendServiceProxy>();
         services.AddSingleton<RegistryService>();
         services.AddSingleton<ConfigService>();
         services.AddSingleton<ReportService>();

@@ -17,6 +17,16 @@ namespace SRAFrontend.Desktop.ViewModels;
 public partial class ExtensionCardViewModel : ObservableObject
 {
     private readonly IBackendService _backendService;
+    private readonly CommonModel _commonModel;
+    private readonly ConfigService _configService;
+
+    public bool CanRun => _backendService is not RemoteBackendService || !_backendService.IsTaskRunning;
+
+    public void UpdateTaskState()
+    {
+        if (!_backendService.IsTaskRunning && Id == "CurrencyWarsPlus") IsRunning = false;
+        OnPropertyChanged(nameof(CanRun));
+    }
 
     public string Id { get; }
     public string Name { get; }
@@ -71,9 +81,11 @@ public partial class ExtensionCardViewModel : ObservableObject
     /// <summary>状态标签底色，带透明度以避免在深浅色主题下过于刺眼。</summary>
     public string StatusBackground => IsActive ? "#26279F27" : "#22808080";
 
-    public ExtensionCardViewModel(ExtensionInfo info, IBackendService backendService)
+    public ExtensionCardViewModel(ExtensionInfo info, IBackendService backendService, CommonModel commonModel, ConfigService configService)
     {
         _backendService = backendService;
+        _commonModel = commonModel;
+        _configService = configService;
         Id = info.Id;
         Name = info.Name;
         Description = info.Description;
@@ -87,48 +99,50 @@ public partial class ExtensionCardViewModel : ObservableObject
     [RelayCommand]
     private async Task RunAsync()
     {
-        IsRunning = true;
-        await _backendService.SendInputAsync($"extension run {Id}");
+        if (await _backendService.SendInputAsync($"extension run {Id}"))
+            IsRunning = true;
+        else
+            _commonModel.ShowErrorToast(Resources.TaskStartFailedError, Name);
     }
 
     [RelayCommand]
     private async Task StopAsync()
     {
-        await _backendService.SendInputAsync($"extension stop {Id}");
-        IsRunning = false;
+        if (await _backendService.SendInputAsync($"extension stop {Id}"))
+            IsRunning = false;
     }
 
     [RelayCommand]
     private async Task EnableAsync()
     {
-        await _backendService.SendInputAsync($"extension enable {Id}");
-        IsEnabled = true;
+        if (await _backendService.SendInputAsync($"extension enable {Id}"))
+            IsEnabled = true;
     }
 
     [RelayCommand]
     private async Task DisableAsync()
     {
-        await _backendService.SendInputAsync($"extension disable {Id}");
-        IsEnabled = false;
+        if (await _backendService.SendInputAsync($"extension disable {Id}"))
+            IsEnabled = false;
     }
 
     [RelayCommand]
     private async Task ConfigureAsync()
     {
-        var viewModel = new ExtensionConfigDialogViewModel(Id, _backendService);
+        var viewModel = new ExtensionConfigDialogViewModel(Id, _backendService, _configService.TasksConfig?.CosmicStrife.CurrencyWarsUsername);
         var view = new ExtensionConfigDialogView
         {
             DataContext = viewModel
         };
-        _ = viewModel.LoadAsync();
+        await viewModel.LoadAsync();
         var result = await SukiMessageBox.ShowDialog(new SukiMessageBoxHost
         {
             Header = string.Format(Resources.Culture, Resources.ConfigurationTitleFormat, Name),
             Content = view,
             ActionButtonsPreset = SukiMessageBoxButtons.OKCancel
         });
-        if (result is SukiMessageBoxResult.OK)
-            await viewModel.SaveAsync();
+        if (result is SukiMessageBoxResult.OK && !await viewModel.SaveAsync())
+            _commonModel.ShowErrorToast(Resources.BackendNotRespondingError, Name);
     }
 
     [RelayCommand]

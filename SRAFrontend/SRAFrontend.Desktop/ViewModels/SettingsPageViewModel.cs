@@ -118,7 +118,7 @@ public partial class SettingsPageViewModel : PageViewModel
 
         DetectGamePath();
         SetGameResolution();
-        _registryService.SetAutoBattleSettings(Settings.General.IsGameArgsAutoButtle, true);
+        if (WindowsFeatures) _registryService.SetAutoBattleSettings(Settings.General.IsGameArgsAutoButtle, true);
         _overlayService.SetOverlayBorderEnabled(Settings.General.IsOverlayBorderEnabled);
         _overlayService.SetOverlayDebugInfoEnabled(Settings.General.IsOverlayDebugInfoEnabled);
         _overlayService.SetOverlayLogEnabled(Settings.General.IsOverlayLogEnabled);
@@ -145,6 +145,7 @@ public partial class SettingsPageViewModel : PageViewModel
     public CustomizableKey StartStopKey { get; }
 
     private AppSettings Settings => _settingsService.Settings;
+    public bool WindowsFeatures => OperatingSystem.IsWindows();
     public GeneralSettings GeneralSettings => Settings.General;
 
     public string CloudModeNextLaunchText =>
@@ -639,7 +640,7 @@ public partial class SettingsPageViewModel : PageViewModel
     [RelayCommand]
     private void DetectGamePath()
     {
-        if (!Settings.General.IsAutoDetectGamePath) return;
+        if (!WindowsFeatures || !Settings.General.IsAutoDetectGamePath) return;
         Settings.General.GamePaths.Clear();
         foreach (var gameInstallPath in _registryService.GetGameInstallPaths())
             Settings.General.GamePaths.Add(gameInstallPath);
@@ -648,7 +649,7 @@ public partial class SettingsPageViewModel : PageViewModel
 
     private void SetGameResolution()
     {
-        if (!Settings.General.IsGameArgsEnabled) return;
+        if (!WindowsFeatures || !Settings.General.IsGameArgsEnabled) return;
         _registryService.SetTargetPcResolution();
     }
 
@@ -665,7 +666,7 @@ public partial class SettingsPageViewModel : PageViewModel
             or nameof(Settings.General.GameArgsFullScreenMode))
             SetGameResolution();
 
-        if (e.PropertyName == nameof(Settings.General.IsGameArgsAutoButtle))
+        if (WindowsFeatures && e.PropertyName == nameof(Settings.General.IsGameArgsAutoButtle))
             _registryService.SetAutoBattleSettings(Settings.General.IsGameArgsAutoButtle, true);
 
         if (e.PropertyName == nameof(UpdateSettings.DownloadPath))

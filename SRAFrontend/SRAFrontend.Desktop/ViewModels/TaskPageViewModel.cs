@@ -324,10 +324,12 @@ public partial class TaskPageViewModel : PageViewModel
         try
         {
             var strategies = await _backendService.GetStrategiesAsync();
+            var selected = CosmicStrifeConfig.CurrencyWarsStrategy;
             Cache.Strategies.Clear();
             foreach (var strategy in strategies)
                 Cache.Strategies.Add(strategy);
-            CurrencyWarsStrategyIndex = 0;
+            if (strategies.Length > 0)
+                CurrencyWarsStrategyIndex = Math.Max(0, Array.FindIndex(strategies, item => item.FileName == selected));
         }
         catch (Exception ex)
         {
