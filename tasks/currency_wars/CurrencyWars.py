@@ -9,6 +9,7 @@ from loguru import logger
 
 from SRACore.operators.model import Box
 from SRACore.task import Executable
+from SRACore.util.currency_wars_cards import gold_card_rectangles
 from SRACore.util.errors import ErrorCode, SRAError
 from tasks.currency_wars.characters import Character, Characters, Positioning
 from tasks.img import CWIMG, IMG, DUIMG
@@ -811,16 +812,102 @@ class CurrencyWars(Executable):
                 char.is_placed = True
         logger.info(f"当前前台角色：{self.on_field_character}")
 
+    def _press_reward(self, x, y):
+        """使按下与释放跨越多个游戏帧，避免同帧输入被吞掉。"""
+        if not self.operator.mouse_down(x, y):
+            raise RuntimeError("补给箱按下失败")
+        try:
+            self.operator.sleep(0.15)
+        finally:
+            released = self.operator.mouse_up()
+        if not released:
+            raise RuntimeError("补给箱松开失败")
+        self.operator.sleep(0.6)
+
+    def _reward_prompt(self):
+        rows = self.operator.ocr(0.18, 0.01, 0.94, 0.13, trace=False) or []
+        text = re.sub(r"\s+", "", "".join(row[1] for row in rows))
+        if re.search("选择|挑选", text) and re.search("装备|武器|武装箱|角色|专家", text):
+            return text
+        if self.operator.locate(CWIMG.SELECT_EQUIPMENT, trace=False):
+            return "选择装备" + text
+        return ""
+
+    def _reward_cards(self):
+        image = self.operator.screenshot().convert("RGB")
+        return gold_card_rectangles(image, (0.08, 0.09, 0.98, 0.36))
+
+    def _choose_reward(self):
+        """等待弹窗稳定，按提示从右向左选择不同的奖励。"""
+        previous = None
+        for _ in range(12):
+            self.operator.sleep(0.35)
+            prompt = self._reward_prompt()
+            if not prompt:
+                previous = None
+                continue
+            cards = self._reward_cards()
+            match = re.search(r"(?:选择|挑选|选)(\d+)(?:个|件|名|张|项)", prompt)
+            count = int(match[1]) if match else 1
+            if (prompt, cards) == previous and 1 <= count <= len(cards):
+                points = [((l + r) / 2, (t + b) / 2) for l, t, r, b in reversed(cards[-count:])]
+                break
+            # 专家邀请函使用角色卡，保留原有位置，仅在确认提示后点击。
+            if (prompt, cards) == previous and not cards and count == 1 and re.search("角色|专家", prompt):
+                points = [(0.8, 0.25)]
+                break
+            previous = (prompt, cards)
+        else:
+            raise RuntimeError("补给箱奖励提示或卡框未稳定，停止重复开启")
+
+        logger.info(f"补给箱：{prompt}，选择 {len(points)} 项")
+        for index, point in enumerate(points):
+            if index:
+                if not self._reward_prompt():
+                    break
+                # 已选卡可能消失或重排，不能沿用落在空白处的旧坐标。
+                x, y = point
+                if not any(l < x < r and t < y < b for l, t, r, b in self._reward_cards()):
+                    raise RuntimeError("补给箱卡片位置发生变化，停止点击")
+            self._press_reward(*point)
+
+        confirmed = False
+        returned = 0
+        for _ in range(12):
+            if self._reward_prompt():
+                returned = 0
+                if not confirmed:
+                    confirm = self.operator.locate(IMG.ENSURE2, trace=False)
+                    if confirm:
+                        self._press_reward(*confirm.center)
+                        confirmed = True
+            elif self.operator.locate_any([CWIMG.PREPARATION_STAGE, CWIMG.FOLD], trace=False)[1]:
+                returned += 1
+                if returned == 2:
+                    return
+            else:
+                returned = 0
+            self.operator.sleep(0.35)
+        raise RuntimeError("补给箱选择后未返回备战界面，停止重复点击")
+
+    def _open_rewards(self):
+        previous = None
+        for _ in range(9):
+            target = self.operator.locate(CWIMG.OPEN)
+            if not target:
+                return
+            if previous == target.center:
+                raise RuntimeError("补给箱仍在原位，停止重复开启")
+            previous = target.center
+            self._press_reward(*target.center)
+            self.operator.move_to(0.96, 0.5)
+            self._choose_reward()
+        if self.operator.locate(CWIMG.OPEN):
+            raise RuntimeError("补给箱开启次数超限")
+
     def get_in_hand_area(self, force=False):
         """获取备战席角色信息"""
-        # 打开武器箱或专家邀请函
-        target = self.operator.locate(CWIMG.OPEN)
-        while target:
-            self.operator.mouse_down(target.center[0], target.center[1])
-            self.operator.mouse_up()
-            self.operator.sleep(1)
-            self.operator.click_point(0.8, 0.25, after_sleep=1)
-            target = self.operator.locate(CWIMG.OPEN)
+        self._open_rewards()
         self._get_character_in_area(areas=self.in_hand_area, target_character_list=self.in_hand_character, force=force)
         logger.info(f"当前备战席角色：{self.in_hand_character}")
 
@@ -1101,6 +1188,11 @@ class CurrencyWars(Executable):
                 self.handle_encounter_node
             ),
             (
+                CWIMG.SELECT_EQUIPMENT,
+                StageName.SELECT_EQUIPMENT,
+                self.handle_equipment_choice
+            ),
+            (
                 CWIMG.FOLD,
                 StageName.FOLD,
                 lambda prev_stage: True,  # 目标状态，无需处理
@@ -1124,11 +1216,6 @@ class CurrencyWars(Executable):
                 CWIMG.START_CURRENCY_WARS,
                 StageName.MAIN_MENU,
                 self.handle_main_menu
-            ),
-            (
-                CWIMG.SELECT_EQUIPMENT,
-                StageName.SELECT_EQUIPMENT,
-                lambda prev_stage: self.operator.click_point(0.5, 0.2, after_sleep=0.5, tag="选择装备")
             ),
         ]
 
@@ -1180,6 +1267,11 @@ class CurrencyWars(Executable):
             if is_terminal:
                 logger.info(f"达到终止状态：{stage_name}，退出关卡切换流程")
                 return self.handle_stage_transitioned()
+
+    def handle_equipment_choice(self, _: StageName | None) -> bool:
+        """完成选择后继续检测关卡，避免把点击成功当作切换结束。"""
+        self._choose_reward()
+        return False
 
     def handle_main_menu(self, _: StageName | None) -> bool:
         """处理主菜单界面的逻辑"""
